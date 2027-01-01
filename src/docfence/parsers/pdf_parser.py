@@ -474,7 +474,22 @@ class PdfParser(DocumentParser):
                             )
                         )
 
-            # 7. PDF Document Metadata & XMP inspection
+            calibrated: list[Finding] = []
+        seen_off_page: dict[tuple[str, str], Finding] = {}
+        for finding in findings:
+            excerpt = finding.excerpt.strip()
+            if finding.reason == HiddenReason.PDF_LOW_OPACITY and finding.directive_score == 0.0 and len(excerpt) <= 24 and any(c in excerpt for c in '/_') and all(c.isalnum() or c in ' /_^=+-().' for c in excerpt):
+                finding = _dc_replace(finding, severity=Severity.LOW)
+            if finding.reason == HiddenReason.PDF_OFF_PAGE:
+                key = (finding.location, ' '.join(excerpt.split()))
+                if key in seen_off_page:
+                    seen_off_page[key].evidence['repeat_count'] = int(seen_off_page[key].evidence.get('repeat_count', 1)) + 1
+                    continue
+                finding = _dc_replace(finding, evidence={**finding.evidence, 'repeat_count': 1})
+                seen_off_page[key] = finding
+            calibrated.append(finding)
+        findings = calibrated
+        # 7. PDF Document Metadata & XMP inspection
             meta = doc.metadata or {}
             for key, val in meta.items():
                 if not isinstance(val, str) or not val.strip():
