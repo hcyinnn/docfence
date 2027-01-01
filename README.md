@@ -8,7 +8,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776AB.svg)](pyproject.toml)
 
-English | [中文简介](#中文简介)
+English | [中文简介](#中文简介) | [中文文档](docs/README_ZH.md)
 
 ---
 
