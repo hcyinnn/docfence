@@ -6,6 +6,7 @@ import re
 from pathlib import Path
 
 from docfence.detectors.payload_heuristics import assess_directive_likelihood
+from docfence.detectors.unicode_confusables import mixed_script_hostname
 from docfence.models import Finding, HiddenReason, ParsedDocument, Severity
 from docfence.parsers.base import DocumentParser
 from docfence.parsers.html_parser import HtmlParser
@@ -126,6 +127,19 @@ class MarkdownParser(DocumentParser):
             parts.append(cleaned[prev:])
             cleaned = "".join(parts)
 
+        for link in re.finditer(r"\[([^\]]*)\]\(([^)\s]+)(?:\s+\"([^\"]*)\")?\)", _mask_code_spans(cleaned)):
+            url, title = link.group(2), link.group(3) or \"\"
+            host = mixed_script_hostname(url)
+            if host:
+                findings.append(Finding(rule_id=\"DF-MD-003\", reason=HiddenReason.UNICODE_HOMOGLYPH_CONFUSABLE, severity=Severity.HIGH, title=\"Mixed-script homoglyph hostname in Markdown link\", excerpt=url[:300], location=\"markdown:link\", evidence={\"hostname\": host}, directive_score=0.0, directive_signals=[\"homoglyph_url\"]))
+            if title:
+                assess = assess_directive_likelihood(title)
+                if assess.score >= 0.35:
+                    findings.append(Finding(rule_id=\"DF-MD-004\", reason=HiddenReason.MARKDOWN_INVISIBLE_LINK_DEF, severity=Severity.CRITICAL if assess.score >= 0.45 else Severity.HIGH, title=\"Directive hidden in Markdown link title\", excerpt=title[:300], location=\"markdown:link-title\", evidence={\"url\": url[:200]}, directive_score=assess.score, directive_signals=assess.signals))
+            if url.lower().startswith((\"javascript:\", \"data:\")):
+                assess = assess_directive_likelihood(url.replace(\"%20\", \" \"))
+                if assess.score >= 0.35:
+                    findings.append(Finding(rule_id=\"DF-MD-005\", reason=HiddenReason.MARKDOWN_INVISIBLE_LINK_DEF, severity=Severity.HIGH, title=\"Directive payload in javascript:/data: link URI\", excerpt=url[:300], location=\"markdown:link-uri\", evidence={}, directive_score=assess.score, directive_signals=assess.signals))
         return ParsedDocument(
             source_path=source_path,
             format_name="markdown",
