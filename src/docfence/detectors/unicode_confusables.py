@@ -75,7 +75,7 @@ _CONFUSABLE_MAP: dict[str, str] = {
     "\u03a7": "X",  # Χ
 }
 
-_TOKEN_RE = re.compile(r"[^\s.,;:!?()\[\]{}\"'`<>/\\|+=&*#%@~]+")
+_TOKEN_RE = re.compile(r"[^\s.,;:!?()\[\]{}"'`<>/\\|+=&*#%@~]+")
 _FULLWIDTH_MIN = 0xFF01
 _FULLWIDTH_MAX = 0xFF5E
 
@@ -93,12 +93,12 @@ def _normalize_char(ch: str) -> str:
 
 
 def mixed_script_hostname(url: str) -> str | None:
-    \"\"\"Return the hostname if a label mixes ASCII with confusable lookalikes.\"\"\"
+    """Return the hostname if a label mixes ASCII with confusable lookalikes."""
     try:
-        host = urlparse(url).hostname or \"\"
+        host = urlparse(url).hostname or ""
     except ValueError:
         return None
-    for label in host.split(\".\"):
+    for label in host.split("."):
         if any(_is_ascii_alpha(c) for c in label) and any(c in _CONFUSABLE_MAP for c in label):
             return host
     return None
