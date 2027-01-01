@@ -3,6 +3,12 @@
 All notable changes to DocFence are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Semantic Versioning.
 
+## [Unreleased]
+
+### Added
+
+- **RTF parser** (`src/docfence/parsers/rtf_parser.py`): supports `.rtf`, reporting directive payloads in hidden, tiny, white color-table, and info-metadata text (`DF-RTF-001`).
+
 ## [0.6.0] - 2027-01-01
 
 ### Added
