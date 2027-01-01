@@ -29,7 +29,7 @@ _MAX_MEDIA_BYTES = 10 * 1024 * 1024
 
 
 def scan_embedded_media(container: Path, media_prefix: str, label: str) -> list[Finding]:
-    \"\"\"Scan bounded image entries under an Office media prefix with ImageSvgParser.\"\"\"
+    # Scan bounded image entries under an Office media prefix.
     findings: list[Finding] = []
     try:
         archive = zipfile.ZipFile(container)
