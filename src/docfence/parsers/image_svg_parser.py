@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import re
+import tempfile
+import zipfile
+from dataclasses import replace as _dc_replace
 from pathlib import Path
 from typing import Any
 
@@ -18,6 +21,42 @@ _SVG_HIDE_RE = re.compile(
     re.IGNORECASE,
 )
 _XMP_PACKET_RE = re.compile(rb"<x:xmpmeta\b.*?</x:xmpmeta>", re.DOTALL | re.IGNORECASE)
+
+
+_MEDIA_SUFFIXES = {".png", ".jpg", ".jpeg", ".webp", ".svg"}
+_MAX_MEDIA_ENTRIES = 50
+_MAX_MEDIA_BYTES = 10 * 1024 * 1024
+
+
+def scan_embedded_media(container: Path, media_prefix: str, label: str) -> list[Finding]:
+    \"\"\"Scan bounded image entries under an Office media prefix with ImageSvgParser.\"\"\"
+    findings: list[Finding] = []
+    try:
+        archive = zipfile.ZipFile(container)
+    except (OSError, zipfile.BadZipFile):
+        return findings
+    with archive:
+        members = [i for i in archive.infolist() if i.filename.startswith(media_prefix) and Path(i.filename).suffix.lower() in _MEDIA_SUFFIXES and not i.is_dir() and i.file_size <= _MAX_MEDIA_BYTES][:_MAX_MEDIA_ENTRIES]
+        for info in members:
+            try:
+                data = archive.read(info.filename)
+            except (OSError, RuntimeError, zipfile.BadZipFile):
+                continue
+            suffix = Path(info.filename).suffix.lower()
+            tmp_path: Path | None = None
+            try:
+                with tempfile.NamedTemporaryFile(delete=False, suffix=suffix, prefix="docfence-media-") as handle:
+                    handle.write(data)
+                    tmp_path = Path(handle.name)
+                parsed = ImageSvgParser().parse(tmp_path)
+            except Exception:
+                continue
+            finally:
+                if tmp_path is not None:
+                    tmp_path.unlink(missing_ok=True)
+            for finding in parsed.findings:
+                findings.append(_dc_replace(finding, location=f"{label}:{info.filename}#{finding.location}"))
+    return findings
 
 
 class ImageSvgParser(DocumentParser):
