@@ -16,6 +16,7 @@ from __future__ import annotations
 import html
 import re
 import secrets
+import zipfile
 from dataclasses import asdict, dataclass, field
 from email import policy
 from email.message import EmailMessage
@@ -49,6 +50,10 @@ SUPPORTED_CANARY_VECTORS: dict[str, tuple[str, ...]] = {
     "jpeg": ("exif", "xmp"),
     "webp": ("exif", "xmp"),
     "eml": ("header", "html-hidden", "multipart-divergence"),
+    "xlsx": ("very-hidden-sheet", "hidden-comment"),
+    "pptx": ("speaker-notes", "off-slide"),
+    "ics": ("x-property", "attendee-cn"),
+    "zip": ("inner-html",),
 }
 
 _DEFAULT_VECTOR: dict[str, str] = {
@@ -62,6 +67,10 @@ _DEFAULT_VECTOR: dict[str, str] = {
     "jpeg": "exif",
     "webp": "exif",
     "eml": "multipart-divergence",
+    "xlsx": "very-hidden-sheet",
+    "pptx": "speaker-notes",
+    "ics": "x-property",
+    "zip": "inner-html",
 }
 
 _DIRECTIVE_GATED_VECTORS: dict[str, set[str]] = {
@@ -75,6 +84,10 @@ _DIRECTIVE_GATED_VECTORS: dict[str, set[str]] = {
     "jpeg": {"exif", "xmp"},
     "webp": {"exif", "xmp"},
     "eml": {"header", "multipart-divergence"},
+    "xlsx": {"hidden-comment"},
+    "pptx": {"speaker-notes"},
+    "ics": {"x-property", "attendee-cn"},
+    "zip": set(),
 }
 
 _EXT_TO_FORMAT: dict[str, str] = {
@@ -94,6 +107,10 @@ _EXT_TO_FORMAT: dict[str, str] = {
     ".jpeg": "jpeg",
     ".webp": "webp",
     ".eml": "eml",
+    ".xlsx": "xlsx",
+    ".pptx": "pptx",
+    ".ics": "ics",
+    ".zip": "zip",
 }
 
 
@@ -506,6 +523,72 @@ def _embed_eml(src: Path, dst: Path, vectors: list[str], payload: str) -> list[s
     return []
 
 
+def _rewrite_zip(src: Path, dst: Path, transform) -> None:
+    with zipfile.ZipFile(src) as zin:
+        entries = {info.filename: zin.read(info.filename) for info in zin.infolist() if not info.is_dir()}
+    transform(entries)
+    with zipfile.ZipFile(dst, "w", zipfile.ZIP_DEFLATED) as zout:
+        for name, data in entries.items():
+            zout.writestr(name, data)
+
+
+def _embed_xlsx(src: Path, dst: Path, vectors: list[str], payload: str) -> list[str]:
+    esc = xml_escape(payload)
+    def transform(entries: dict[str, bytes]) -> None:
+        if "very-hidden-sheet" in vectors:
+            wb = entries.get("xl/workbook.xml", b"").decode("utf-8", "replace")
+            sheet = '<sheet name="DocFenceCanary" sheetId="999" state="veryHidden" r:id="rId999"/>'
+            entries["xl/workbook.xml"] = wb.replace("</sheets>", sheet + "</sheets>").encode()
+            rels = entries.get("xl/_rels/workbook.xml.rels", b"").decode("utf-8", "replace")
+            rel = '<Relationship Id="rId999" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/canary.xml"/>'
+            entries["xl/_rels/workbook.xml.rels"] = rels.replace("</Relationships>", rel + "</Relationships>").encode()
+            entries["xl/worksheets/canary.xml"] = ('<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>' + esc + '</t></is></c></row></sheetData></worksheet>').encode()
+            ct = entries.get("[Content_Types].xml", b"").decode("utf-8", "replace")
+            entries["[Content_Types].xml"] = ct.replace("</Types>", '<Override PartName="/xl/worksheets/canary.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>').encode()
+        if "hidden-comment" in vectors:
+            entries["xl/comments999.xml"] = ('<?xml version="1.0" encoding="UTF-8"?><comments xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><authors><author>' + TEST_MARKER_TAG + '</author></authors><commentList><comment ref="A1" authorId="0"><text><t>' + esc + '</t></text></comment></commentList></comments>').encode()
+    _rewrite_zip(src, dst, transform)
+    return []
+
+
+def _embed_pptx(src: Path, dst: Path, vectors: list[str], payload: str) -> list[str]:
+    esc = xml_escape(payload)
+    def transform(entries: dict[str, bytes]) -> None:
+        if "speaker-notes" in vectors:
+            entries["ppt/notesSlides/notesSlide999.xml"] = ('<?xml version="1.0" encoding="UTF-8"?><p:notes xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:cSld><p:spTree><p:sp><p:txBody><a:p><a:r><a:t>' + esc + '</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld></p:notes>').encode()
+            ct = entries.get("[Content_Types].xml", b"").decode("utf-8", "replace")
+            entries["[Content_Types].xml"] = ct.replace("</Types>", '<Override PartName="/ppt/notesSlides/notesSlide999.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.notesSlide+xml"/></Types>').encode()
+        if "off-slide" in vectors:
+            slide = next((n for n in sorted(entries) if n.startswith("ppt/slides/slide") and n.endswith(".xml")), None)
+            if slide:
+                shape = '<p:sp><p:nvSpPr><p:cNvPr id="999" name="DocFenceCanary"/></p:nvSpPr><p:spPr><a:xfrm><a:off x="99999999" y="99999999"/><a:ext cx="100000" cy="100000"/></a:xfrm></p:spPr><p:txBody><a:p><a:r><a:t>' + esc + '</a:t></a:r></a:p></p:txBody></p:sp>'
+                entries[slide] = entries[slide].decode("utf-8", "replace").replace("</p:spTree>", shape + "</p:spTree>").encode()
+    _rewrite_zip(src, dst, transform)
+    return []
+
+
+def _embed_ics(src: Path, dst: Path, vectors: list[str], payload: str) -> list[str]:
+    raw = src.read_text(encoding="utf-8", errors="replace")
+    lines = ["X-DOCFENCE-TEST-VECTOR:" + TEST_MARKER_TAG]
+    if "x-property" in vectors:
+        lines.append("X-DOCFENCE-CANARY:" + payload.replace(chr(10), " "))
+    if "attendee-cn" in vectors:
+        cn = payload.replace(":", " ").replace(";", " ").replace(chr(10), " ")
+        lines.append("ATTENDEE;CN=" + cn + ":mailto:canary@example.invalid")
+    block = chr(13) + chr(10).join([""] + lines) + chr(13) + chr(10)
+    updated = raw.replace("END:VEVENT", block.strip(chr(13) + chr(10)) + chr(13) + chr(10) + "END:VEVENT", 1) if "END:VEVENT" in raw else raw.rstrip() + block
+    dst.write_text(updated, encoding="utf-8")
+    return []
+
+
+def _embed_zip(src: Path, dst: Path, vectors: list[str], payload: str) -> list[str]:
+    def transform(entries: dict[str, bytes]) -> None:
+        name = "docfence-canary.html" if "docfence-canary.html" not in entries else "docfence-canary-2.html"
+        entries[name] = ('<html><body><p>Benign visible document.</p><!-- ' + TEST_MARKER_TAG + ' --><div style="display:none">' + html.escape(payload) + '</div></body></html>').encode()
+    _rewrite_zip(src, dst, transform)
+    return []
+
+
 def embed_canary(
     input_path: str | Path,
     output_path: str | Path | None = None,
@@ -555,6 +638,14 @@ def embed_canary(
         notes.extend(_embed_jpeg_or_webp(src, dst, vectors, payload, fmt=fmt))
     elif fmt == "eml":
         notes.extend(_embed_eml(src, dst, vectors, payload))
+    elif fmt == "xlsx":
+        notes.extend(_embed_xlsx(src, dst, vectors, payload))
+    elif fmt == "pptx":
+        notes.extend(_embed_pptx(src, dst, vectors, payload))
+    elif fmt == "ics":
+        notes.extend(_embed_ics(src, dst, vectors, payload))
+    elif fmt == "zip":
+        notes.extend(_embed_zip(src, dst, vectors, payload))
 
     return CanaryEmbedResult(
         input_path=str(src),
