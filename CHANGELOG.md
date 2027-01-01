@@ -3,6 +3,12 @@
 All notable changes to DocFence are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Semantic Versioning.
 
+## [Unreleased]
+
+### Added
+
+- **LaTeX parser** (`src/docfence/parsers/latex_parser.py`): supports `.tex`, reporting directive payloads in `%` comments and invisible macros (`DF-TEX-001`).
+
 ## [0.6.0] - 2027-01-01
 
 ### Added
