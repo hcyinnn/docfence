@@ -3,6 +3,12 @@
 All notable changes to DocFence are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Semantic Versioning.
 
+## [Unreleased]
+
+### Added
+
+- **CSV / TSV parser** (`src/docfence/parsers/csv_parser.py`): supports `.csv` / `.tsv`, reporting directive payloads in formula, whitespace-padded, and long-tail cells (`DF-CSV-001`).
+
 ## [0.6.0] - 2027-01-01
 
 ### Added
