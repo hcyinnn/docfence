@@ -24,6 +24,7 @@ from docfence.parsers import (
     PptxParser,
     TextParser,
     XlsxParser,
+    XmlFeedParser,
 )
 
 
@@ -62,6 +63,7 @@ def default_registry() -> PluginRegistry:
     reg.register_parser(HtmlParser())
     reg.register_parser(DocxParser())
     reg.register_parser(XlsxParser())
+    reg.register_parser(XmlFeedParser())
     reg.register_parser(PptxParser())
     reg.register_parser(MarkdownParser())
     reg.register_parser(ImageSvgParser())
