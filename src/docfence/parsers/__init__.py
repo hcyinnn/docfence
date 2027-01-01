@@ -9,6 +9,7 @@ from docfence.parsers.html_parser import HtmlParser
 from docfence.parsers.ics_parser import IcsParser
 from docfence.parsers.image_svg_parser import ImageSvgParser
 from docfence.parsers.markdown_parser import MarkdownParser
+from docfence.parsers.mbox_parser import MboxParser
 from docfence.parsers.pdf_parser import PdfParser
 from docfence.parsers.pptx_parser import PptxParser
 from docfence.parsers.text_parser import TextParser
@@ -24,6 +25,7 @@ __all__ = [
     "IcsParser",
     "ImageSvgParser",
     "MarkdownParser",
+    "MboxParser",
     "PdfParser",
     "PptxParser",
     "TextParser",
