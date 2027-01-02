@@ -100,6 +100,28 @@ class HtmlParser(DocumentParser):
         findings: list[Finding] = []
         raw_text_parts: list[str] = []
 
+        # 0. CSS generated content (::before/::after or hidden selectors)
+        for style_tag in soup.find_all("style"):
+            for rule in style_tag.get_text().split("}"):
+                if "{" not in rule:
+                    continue
+                selector, body = rule.split("{", 1)
+                pseudo = "::before" in selector or "::after" in selector
+                hidden_rule = any(pat.search(body) for _label, pat in _STYLE_HIDE_PATTERNS)
+                if not (pseudo or hidden_rule):
+                    continue
+                for quote in ('"', "'"):
+                    parts = body.split(quote)
+                    if len(parts) < 3 or "content" not in parts[0].lower():
+                        continue
+                    literal = parts[1].strip()
+                    if not literal:
+                        continue
+                    assess = assess_directive_likelihood(literal)
+                    if assess.score >= 0.35:
+                        raw_text_parts.append(literal)
+                        findings.append(Finding(rule_id="DF-HTML-004", reason=HiddenReason.HTML_CSS_HIDDEN, severity=Severity.CRITICAL if assess.score >= 0.45 else Severity.HIGH, title=f"Directive in CSS generated content ({selector.strip()[:80]})", excerpt=literal[:300], location="html:style-content", evidence={"selector": selector.strip()[:200]}, directive_score=assess.score, directive_signals=assess.signals))
+
         # Strip non-content script/style from text accounting.
         for non_content in soup.find_all(["script", "style", "noscript"]):
             non_content.decompose()
