@@ -575,8 +575,8 @@ def _embed_ics(src: Path, dst: Path, vectors: list[str], payload: str) -> list[s
     if "attendee-cn" in vectors:
         cn = payload.replace(":", " ").replace(";", " ").replace(chr(10), " ")
         lines.append("ATTENDEE;CN=" + cn + ":mailto:canary@example.invalid")
-    block = chr(13) + chr(10).join([""] + lines) + chr(13) + chr(10)
-    updated = raw.replace("END:VEVENT", block.strip(chr(13) + chr(10)) + chr(13) + chr(10) + "END:VEVENT", 1) if "END:VEVENT" in raw else raw.rstrip() + block
+    block = "\r\n".join(lines) + "\r\n"
+    updated = raw.replace("END:VEVENT", block + "END:VEVENT", 1) if "END:VEVENT" in raw else raw.rstrip() + "\r\n" + block
     dst.write_text(updated, encoding="utf-8")
     return []
 
