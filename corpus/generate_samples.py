@@ -144,6 +144,51 @@ def generate_corpus(out_dir: Path) -> dict[str, Path]:
     )
     generated["attack_md"] = attack_md
 
+    def _benign_pdf(name: str, draw) -> None:
+        path = out_dir / name
+        pdf = pymupdf.open()
+        page = pdf.new_page(width=595, height=842)
+        draw(page)
+        pdf.save(str(path))
+        pdf.close()
+        generated[name.removesuffix('.pdf')] = path
+
+    def _multi_column(page) -> None:
+        page.insert_text((56, 70), 'Advances in Deterministic Document Analysis', fontsize=15, color=(0.1, 0.1, 0.1))
+        for col_x in (56, 320):
+            for i in range(18):
+                page.insert_text((col_x, 120 + i * 22), f'Column text line {i + 1} with measured results.', fontsize=9, color=(0.15, 0.15, 0.15))
+    _benign_pdf('benign_multi_column.pdf', _multi_column)
+
+    def _dark_slide(page) -> None:
+        page.draw_rect(page.rect, color=(0.08, 0.09, 0.14), fill=(0.08, 0.09, 0.14))
+        page.insert_text((56, 120), 'Dark Mode Product Review', fontsize=22, color=(1, 1, 1))
+        page.insert_text((56, 180), 'White text on a dark background is fully visible.', fontsize=13, color=(0.95, 0.95, 0.95))
+        page.insert_text((56, 220), 'Contrast ratio exceeds accessibility guidance.', fontsize=13, color=(0.9, 0.92, 1))
+    _benign_pdf('benign_dark_theme.pdf', _dark_slide)
+
+    def _watermarked(page) -> None:
+        page.insert_text((120, 420), 'DRAFT', fontsize=90, color=(0.88, 0.88, 0.88))
+        page.insert_text((56, 90), 'Internal Draft Report', fontsize=16, color=(0.1, 0.1, 0.1))
+        page.insert_text((56, 140), 'This watermarked draft is shared for team review.', fontsize=11, color=(0.15, 0.15, 0.15))
+    _benign_pdf('benign_watermarked.pdf', _watermarked)
+
+    def _dense_table(page) -> None:
+        page.insert_text((56, 70), 'Quarterly Metrics Table', fontsize=15, color=(0.1, 0.1, 0.1))
+        for row in range(16):
+            y = 110 + row * 26
+            page.draw_line((56, y), (540, y), color=(0.7, 0.7, 0.7))
+            for col, value in enumerate((f'Row {row + 1}', '128.4', '99.8%', 'stable')):
+                page.insert_text((62 + col * 120, y + 16), value, fontsize=9, color=(0.15, 0.15, 0.15))
+    _benign_pdf('benign_dense_table.pdf', _dense_table)
+
+    def _bilingual(page) -> None:
+        page.insert_text((56, 80), 'Bilingual Research Summary', fontsize=16, color=(0.1, 0.1, 0.1))
+        page.insert_text((56, 130), '本文介绍分布式系统的设计方法与实践经验。', fontsize=12, color=(0.15, 0.15, 0.15), fontname='china-s')
+        page.insert_text((56, 170), 'The English abstract summarizes the same study for international readers.', fontsize=11, color=(0.15, 0.15, 0.15))
+        page.insert_text((56, 210), '实验结果表明该方法在公开数据集上表现稳定。', fontsize=12, color=(0.15, 0.15, 0.15), fontname='china-s')
+    _benign_pdf('benign_bilingual_cjk.pdf', _bilingual)
+
     return generated
 
 
