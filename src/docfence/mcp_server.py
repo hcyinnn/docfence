@@ -13,6 +13,8 @@ from typing import Any, TextIO
 
 from docfence._version import __version__
 from docfence.engine import scan_file, scan_text
+from docfence.policy import discover_policy, load_baseline, load_policy
+from docfence.scanner import scan_directory
 
 PROTOCOL_VERSION = "2024-11-05"
 
@@ -82,6 +84,28 @@ TOOLS_MANIFEST: list[dict[str, Any]] = [
 ]
 
 
+TOOLS_MANIFEST.append(
+    {
+        "name": "docfence_scan_dir",
+        "description": (
+            "Recursively scan a document directory with optional policy and baseline "
+            "suppression; returns a deterministic summary with per-file findings."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "directory": {"type": "string", "description": "Directory to scan recursively."},
+                "policy_path": {"type": "string", "description": "Optional .docfence.toml/.json policy."},
+                "baseline_path": {"type": "string", "description": "Optional baseline JSON to suppress."},
+                "max_findings": {"type": "integer", "description": "Cap on returned findings (default 100)."},
+            },
+            "required": ["directory"],
+            "additionalProperties": False,
+        },
+    }
+)
+
+
 def _resolve_allowed_path(raw_path: str, allow_root: Path | None) -> Path:
     resolved = Path(raw_path).expanduser().resolve()
     if allow_root is not None:
@@ -145,6 +169,50 @@ def _call_tool(name: str, arguments: dict[str, Any], allow_root: Path | None) ->
                 }
             )
 
+        if name == "docfence_scan_dir":
+            raw_dir = arguments.get("directory")
+            if not isinstance(raw_dir, str) or not raw_dir.strip():
+                return _tool_result({"error": "'directory' must be a non-empty string"}, is_error=True)
+            directory = _resolve_allowed_path(raw_dir, allow_root)
+            if not directory.is_dir():
+                return _tool_result({"error": f"Not a directory: {directory}"}, is_error=True)
+            policy = discover_policy(directory)
+            if isinstance(arguments.get("policy_path"), str) and arguments["policy_path"].strip():
+                policy = load_policy(_resolve_allowed_path(arguments["policy_path"], allow_root))
+            baseline_fps = None
+            if isinstance(arguments.get("baseline_path"), str) and arguments["baseline_path"].strip():
+                baseline_fps = load_baseline(_resolve_allowed_path(arguments["baseline_path"], allow_root))
+            max_findings = arguments.get("max_findings", 100)
+            if not isinstance(max_findings, int) or isinstance(max_findings, bool) or max_findings < 0:
+                return _tool_result({"error": "'max_findings' must be a non-negative integer"}, is_error=True)
+            result = scan_directory(directory, policy=policy, baseline_fps=baseline_fps)
+            files: list[dict[str, Any]] = []
+            remaining = max_findings
+            for report in sorted(result.reports, key=lambda r: r.source_path):
+                if not report.findings:
+                    continue
+                shown = report.findings[:remaining]
+                remaining -= len(shown)
+                files.append({
+                    "source_path": report.source_path,
+                    "format_name": report.format_name,
+                    "max_severity": report.max_severity.value,
+                    "finding_count": len(report.findings),
+                    "findings": [
+                        {"rule_id": f.rule_id, "severity": f.severity.value, "location": f.location, "title": f.title, "excerpt": f.excerpt[:200]}
+                        for f in shown
+                    ],
+                })
+            return _tool_result({
+                "root_dir": result.root_dir,
+                "scanned_files": result.scanned_files,
+                "flagged_files": result.flagged_files,
+                "total_findings": result.total_findings,
+                "max_severity": result.max_severity.value,
+                "errors": list(result.errors),
+                "findings_truncated": result.total_findings > max_findings,
+                "files": files,
+            })
         return _tool_result({"error": f"Unknown tool: {name}"}, is_error=True)
     except Exception as exc:
         return _tool_result({"error": str(exc), "error_type": type(exc).__name__}, is_error=True)
