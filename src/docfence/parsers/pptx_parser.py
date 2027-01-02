@@ -18,6 +18,7 @@ from pathlib import Path
 from docfence.detectors.payload_heuristics import assess_directive_likelihood
 from docfence.models import Finding, HiddenReason, ParsedDocument, Severity
 from docfence.parsers.base import DocumentParser
+from docfence.parsers.image_svg_parser import scan_embedded_media
 
 MAX_ZIP_ENTRIES = 500
 MAX_TOTAL_UNCOMPRESSED_BYTES = 64 * 1024 * 1024
@@ -456,6 +457,7 @@ class PptxParser(DocumentParser):
 
             slide_count = max(1, len(ordered_slides))
 
+        findings.extend(scan_embedded_media(path, "ppt/media/", "pptx"))
         return ParsedDocument(
             source_path=str(path),
             format_name="pptx",

@@ -10,6 +10,7 @@ from docx.oxml.ns import qn
 from docfence.detectors.payload_heuristics import assess_directive_likelihood
 from docfence.models import Finding, HiddenReason, ParsedDocument, Severity
 from docfence.parsers.base import DocumentParser
+from docfence.parsers.image_svg_parser import scan_embedded_media
 
 
 def _is_run_vanished(run) -> bool:
@@ -135,6 +136,7 @@ class DocxParser(DocumentParser):
                     )
                 )
 
+        findings.extend(scan_embedded_media(path, "word/media/", "docx"))
         return ParsedDocument(
             source_path=str(path),
             format_name="docx",
