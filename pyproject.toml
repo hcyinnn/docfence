@@ -41,6 +41,11 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+server = [
+  "fastapi>=0.110",
+  "uvicorn>=0.29",
+  "python-multipart>=0.0.9",
+]
 langchain = [
   "langchain-core>=0.3",
 ]
