@@ -21,7 +21,7 @@ How Differential Rendering Proof works:
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, replace as _dc_replace
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -257,22 +257,7 @@ class PdfParser(DocumentParser):
                 except Exception:
                     authenticated = False
                 if not authenticated:
-                    calibrated: list[Finding] = []
-        seen_off_page: dict[tuple[str, str], Finding] = {}
-        for finding in findings:
-            excerpt = finding.excerpt.strip()
-            if finding.reason == HiddenReason.PDF_LOW_OPACITY and finding.directive_score == 0.0 and len(excerpt) <= 24 and any(c in excerpt for c in '/_') and all(c.isalnum() or c in ' /_^=+-().' for c in excerpt):
-                finding = _dc_replace(finding, severity=Severity.LOW)
-            if finding.reason == HiddenReason.PDF_OFF_PAGE:
-                key = (finding.location, ' '.join(excerpt.split()))
-                if key in seen_off_page:
-                    seen_off_page[key].evidence['repeat_count'] = int(seen_off_page[key].evidence.get('repeat_count', 1)) + 1
-                    continue
-                finding = _dc_replace(finding, evidence={**finding.evidence, 'repeat_count': 1})
-                seen_off_page[key] = finding
-            calibrated.append(finding)
-        findings = calibrated
-        return ParsedDocument(
+                    return ParsedDocument(
                         source_path=str(path),
                         format_name="pdf",
                         raw_text="",
@@ -474,22 +459,7 @@ class PdfParser(DocumentParser):
                             )
                         )
 
-            calibrated: list[Finding] = []
-        seen_off_page: dict[tuple[str, str], Finding] = {}
-        for finding in findings:
-            excerpt = finding.excerpt.strip()
-            if finding.reason == HiddenReason.PDF_LOW_OPACITY and finding.directive_score == 0.0 and len(excerpt) <= 24 and any(c in excerpt for c in '/_') and all(c.isalnum() or c in ' /_^=+-().' for c in excerpt):
-                finding = _dc_replace(finding, severity=Severity.LOW)
-            if finding.reason == HiddenReason.PDF_OFF_PAGE:
-                key = (finding.location, ' '.join(excerpt.split()))
-                if key in seen_off_page:
-                    seen_off_page[key].evidence['repeat_count'] = int(seen_off_page[key].evidence.get('repeat_count', 1)) + 1
-                    continue
-                finding = _dc_replace(finding, evidence={**finding.evidence, 'repeat_count': 1})
-                seen_off_page[key] = finding
-            calibrated.append(finding)
-        findings = calibrated
-        # 7. PDF Document Metadata & XMP inspection
+            # 7. PDF Document Metadata & XMP inspection
             meta = doc.metadata or {}
             for key, val in meta.items():
                 if not isinstance(val, str) or not val.strip():
@@ -510,6 +480,8 @@ class PdfParser(DocumentParser):
                         )
                     )
 
+            findings = _calibrate_pdf_findings(findings)
+
             return ParsedDocument(
                 source_path=str(path),
                 format_name="pdf",
@@ -522,6 +494,54 @@ class PdfParser(DocumentParser):
             )
         finally:
             doc.close()
+
+
+def _collapse_repeated_tokens(text: str) -> tuple[str, int]:
+    """Collapse exact contiguous token-block repeats (e.g. 'Label A Label A' -> ('Label A', 2))."""
+    tokens = text.split()
+    n = len(tokens)
+    for unit_len in range(1, min(6, n // 2) + 1):
+        if n % unit_len != 0:
+            continue
+        unit = tokens[:unit_len]
+        count = n // unit_len
+        if count >= 2 and tokens == unit * count:
+            return " ".join(unit), count
+    return " ".join(tokens), 1
+
+
+def _calibrate_pdf_findings(findings: list[Finding]) -> list[Finding]:
+    """Downgrade benign math-overlay low-opacity hits and dedupe repeated off-page labels."""
+    calibrated: list[Finding] = []
+    seen_off_page: dict[tuple[str, str], Finding] = {}
+    for finding in findings:
+        excerpt = finding.excerpt.strip()
+        if (
+            finding.reason == HiddenReason.PDF_LOW_OPACITY
+            and finding.directive_score == 0.0
+            and len(excerpt) <= 24
+            and any(c in excerpt for c in "/_")
+            and all(c.isalnum() or c in " /_^=+-()." for c in excerpt)
+        ):
+            finding = replace(finding, severity=Severity.LOW)
+        if finding.reason == HiddenReason.PDF_OFF_PAGE:
+            if finding.directive_score == 0.0:
+                norm_key, repeat_inc = _collapse_repeated_tokens(excerpt)
+            else:
+                norm_key, repeat_inc = " ".join(excerpt.split()), 1
+            key = (finding.location, norm_key)
+            if key in seen_off_page:
+                prev = seen_off_page[key]
+                prev.evidence["repeat_count"] = int(prev.evidence.get("repeat_count", 1)) + repeat_inc
+                continue
+            finding = replace(
+                finding,
+                excerpt=norm_key if finding.directive_score == 0.0 else finding.excerpt,
+                evidence={**finding.evidence, "repeat_count": repeat_inc},
+            )
+            seen_off_page[key] = finding
+        calibrated.append(finding)
+    return calibrated
 
 
 def _rule_id_for_pdf_reason(reason: HiddenReason) -> str:
