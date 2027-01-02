@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from urllib.parse import urlparse
 
 from docfence.detectors.base import StealthDetector
 from docfence.detectors.payload_heuristics import _score_plain
@@ -90,6 +91,18 @@ def _normalize_char(ch: str) -> str:
     if _FULLWIDTH_MIN <= o <= _FULLWIDTH_MAX:
         return chr(o - 0xFEE0)
     return _CONFUSABLE_MAP.get(ch, ch)
+
+
+def mixed_script_hostname(url: str) -> str | None:
+    """Return the hostname if a label mixes ASCII with confusable lookalikes."""
+    try:
+        host = urlparse(url).hostname or ""
+    except ValueError:
+        return None
+    for label in host.split("."):
+        if any(_is_ascii_alpha(c) for c in label) and any(c in _CONFUSABLE_MAP for c in label):
+            return host
+    return None
 
 
 class UnicodeConfusableDetector(StealthDetector):

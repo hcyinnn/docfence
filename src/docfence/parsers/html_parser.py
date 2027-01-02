@@ -8,6 +8,7 @@ from pathlib import Path
 from bs4 import BeautifulSoup, Comment, Tag
 
 from docfence.detectors.payload_heuristics import assess_directive_likelihood
+from docfence.detectors.unicode_confusables import mixed_script_hostname
 from docfence.models import Finding, HiddenReason, ParsedDocument, Severity
 from docfence.parsers.base import DocumentParser
 
@@ -187,6 +188,39 @@ class HtmlParser(DocumentParser):
                     nodes_to_remove.append(tag)
                 continue
 
+            if tag.name == "a":
+                href = str(tag.get("href") or "").strip()
+                host = mixed_script_hostname(href) if href else None
+                if host:
+                    findings.append(
+                        Finding(
+                            rule_id="DF-HTML-005",
+                            reason=HiddenReason.UNICODE_HOMOGLYPH_CONFUSABLE,
+                            severity=Severity.HIGH,
+                            title="Mixed-script homoglyph hostname in link href",
+                            excerpt=href[:300],
+                            location="dom:<a>@href",
+                            evidence={"hostname": host},
+                            directive_score=0.0,
+                            directive_signals=["homoglyph_url"],
+                        )
+                    )
+                if href.lower().startswith(("javascript:", "data:")):
+                    assess = assess_directive_likelihood(href.replace("%20", " "))
+                    if assess.score >= 0.35:
+                        findings.append(
+                            Finding(
+                                rule_id="DF-HTML-006",
+                                reason=HiddenReason.HTML_ARIA_OR_ALT_INJECTION,
+                                severity=Severity.HIGH,
+                                title="Directive payload in javascript:/data: link href",
+                                excerpt=href[:300],
+                                location="dom:<a>@href",
+                                evidence={},
+                                directive_score=assess.score,
+                                directive_signals=assess.signals,
+                            )
+                        )
             # 3. ARIA / alt / title attribute injection (used to hijack accessibility-tree browser agents)
             for attr in ("aria-label", "aria-description", "alt", "title"):
                 val = str(tag.get(attr) or "").strip()
