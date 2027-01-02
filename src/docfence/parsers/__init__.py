@@ -16,6 +16,7 @@ from docfence.parsers.pptx_parser import PptxParser
 from docfence.parsers.rtf_parser import RtfParser
 from docfence.parsers.text_parser import TextParser
 from docfence.parsers.xlsx_parser import XlsxParser
+from docfence.parsers.xml_feed_parser import XmlFeedParser
 
 __all__ = [
     "ArchiveParser",
@@ -34,4 +35,5 @@ __all__ = [
     "RtfParser",
     "TextParser",
     "XlsxParser",
+    "XmlFeedParser",
 ]
