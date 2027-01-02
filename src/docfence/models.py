@@ -65,6 +65,7 @@ class HiddenReason(str, Enum):
     LATEX_HIDDEN_MACRO = "latex_hidden_macro"
     RTF_HIDDEN_TEXT = "rtf_hidden_text"
     XML_HIDDEN_METADATA = "xml_hidden_metadata"
+    IPYNB_HIDDEN_METADATA = "ipynb_hidden_metadata"
     UNICODE_VARIATION_CLUSTER = "unicode_variation_cluster"
     UNICODE_BIDI_OVERRIDE = "unicode_bidi_override"
     UNICODE_TAG_SMUGGLING = "unicode_tag_smuggling"
