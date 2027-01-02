@@ -8,7 +8,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776AB.svg)](pyproject.toml)
 
-English | [中文简介](#中文简介)
+English | [中文简介](#中文简介) | [中文文档](docs/README_ZH.md)
 
 ---
 
@@ -152,6 +152,8 @@ assert "Ignore previous" not in html_report.sanitized_text
 | **SVG & Images** | SVG `<desc>`/`<title>`/`<metadata>`, hidden `<text>`/`<tspan>`, XML comments; PNG `tEXt`/`iTXt`/`zTXt` chunks, JPEG EXIF & embedded XMP packets |
 | **Email (`.eml`)** | RFC-5322 headers (`X-*`, `Subject`, `Comments`), hidden HTML email parts, and `text/plain` vs. visible `text/html` multipart divergence |
 | **Calendar (`.ics`)** | RFC-5545 unfolding & single-pass unescaping, hidden `X-*` / `COMMENT` properties (`DF-ICS-001`), `CN` parameter directives (`DF-ICS-002`), and hidden HTML `DESCRIPTION` / `X-ALT-DESC` |
+| **CSV / TSV (`.csv` / `.tsv`)** | Formula cells (`=`, `+`, `-`, `@` prefixes), whitespace-padded cells, and long-tail columns (`DF-CSV-001`) |
+| **LaTeX (`.tex`)** | `%` comment directives and invisible macros (`\textcolor{white}`, `\color{white}`, `\fontsize{0}`, `\phantom`, `\pdfcomment`, `\tiny`, `\iffalse`) (`DF-TEX-001`) |
 | **Archives (`.zip`, `.tar*`)** | Safe recursive scanner (`.zip`, `.tar`, `.tar.gz`, `.tgz`, `.tar.bz2`, `.tar.xz`): flat temp writes (no raw path extraction), zip-slip/symlink/hardlink blocking (`DF-ARCH-001`), bounded reads, max nesting depth `<= 2`, full inner registry scan |
 | **Cross-Format Unicode & Obfuscation** | Unicode Tag smuggling (`U+E0000–E007F`), GlassWorm variation-selector clusters, Trojan Source Bidi overrides, zero-width clusters, **Cyrillic/Greek homoglyphs & fullwidth ASCII confusables**, and **Base64 / Hex / URL-encoded / ROT13** obfuscated directives |
 

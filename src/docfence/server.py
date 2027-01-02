@@ -12,7 +12,7 @@ from __future__ import annotations
 import re
 import tempfile
 from pathlib import Path
-from typing import Any
+from typing import Annotated, Any
 
 from fastapi import FastAPI, File, HTTPException, Query, UploadFile
 
@@ -38,7 +38,7 @@ def create_app(max_bytes: int = DEFAULT_MAX_BYTES) -> FastAPI:
 
     @app.post("/scan")
     async def scan(
-        file: UploadFile = File(...),
+        file: Annotated[UploadFile, File()],
         output: str = Query("json", pattern="^(json|sarif)$"),
     ) -> dict[str, Any]:
         data = await file.read(max_bytes + 1)

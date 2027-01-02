@@ -3,11 +3,13 @@
 from docfence.parsers.archive_parser import ArchiveParser
 from docfence.parsers.base import DocumentParser
 from docfence.parsers.config_parser import ConfigParser
+from docfence.parsers.csv_parser import CsvParser
 from docfence.parsers.docx_parser import DocxParser
 from docfence.parsers.eml_parser import EmlParser
 from docfence.parsers.html_parser import HtmlParser
 from docfence.parsers.ics_parser import IcsParser
 from docfence.parsers.image_svg_parser import ImageSvgParser
+from docfence.parsers.latex_parser import LatexParser
 from docfence.parsers.markdown_parser import MarkdownParser
 from docfence.parsers.pdf_parser import PdfParser
 from docfence.parsers.pptx_parser import PptxParser
@@ -17,12 +19,14 @@ from docfence.parsers.xlsx_parser import XlsxParser
 __all__ = [
     "ArchiveParser",
     "ConfigParser",
+    "CsvParser",
     "DocumentParser",
     "DocxParser",
     "EmlParser",
     "HtmlParser",
     "IcsParser",
     "ImageSvgParser",
+    "LatexParser",
     "MarkdownParser",
     "PdfParser",
     "PptxParser",
