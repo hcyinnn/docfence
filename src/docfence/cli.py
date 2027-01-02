@@ -120,6 +120,59 @@ def _print_terminal_report(report: ScanReport) -> None:
         print(f"  [BENIGN GUARD] {note}")
 
 
+def _default_policy_text(policy_format: str) -> str:
+    if policy_format == "json":
+        payload = {
+            "fail_on": "high",
+            "allow_paths": [],
+            "ignore_dirs": [".git", ".venv", "node_modules", "__pycache__"],
+            "disabled_rules": [],
+            "custom_patterns": [],
+        }
+        return json.dumps(payload, indent=2) + chr(10)
+    lines = [
+        "# DocFence policy - see README for all options.",
+        "# Exit non-zero when a finding meets or exceeds this severity.",
+        'fail_on = "high"',
+        "",
+        "# Paths (glob patterns) whose findings are always allowed.",
+        "allow_paths = []",
+        "",
+        "# Directory names skipped by scan-dir.",
+        'ignore_dirs = [".git", ".venv", "node_modules", "__pycache__"]',
+        "",
+        "# Rule IDs to disable, e.g. [\"DF-HTML-001\"].",
+        "disabled_rules = []",
+        "",
+        "# Organization-specific directive patterns (uncomment to enable):",
+        "# [[custom_patterns]]",
+        '# id = "ORG-001"',
+        '# pattern = "internal directive phrase"',
+        '# severity = "high"',
+        '# title = "Custom policy directive pattern matched"',
+        "",
+    ]
+    return chr(10).join(lines)
+
+
+def _run_init(args: argparse.Namespace) -> int:
+    target_dir: Path = args.dir
+    target_dir.mkdir(parents=True, exist_ok=True)
+    suffix = "json" if args.policy_format == "json" else "toml"
+    policy_path = target_dir / f".docfence.{suffix}"
+    if policy_path.exists() and not args.force:
+        print(f"Refusing to overwrite existing {policy_path} (pass --force)", file=sys.stderr)
+        return 2
+    policy_path.write_text(_default_policy_text(args.policy_format), encoding="utf-8")
+    print(f"Created {policy_path}")
+    if args.with_baseline:
+        result = scan_directory(target_dir)
+        baseline_path = target_dir / ".docfence-baseline.json"
+        write_baseline(result.reports, baseline_path)
+        print(f"Created {baseline_path} from {result.scanned_files} scanned file(s)")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="docfence",
@@ -197,6 +250,11 @@ def build_parser() -> argparse.ArgumentParser:
     c_verify.add_argument("--canary-id", required=True, help="Canary identifier to check")
     c_verify.add_argument("--json", dest="as_json", action="store_true", help="Output machine-readable JSON")
 
+    init_cmd = sub.add_parser("init", help="Scaffold a .docfence.toml policy (and optional baseline)")
+    init_cmd.add_argument("--dir", type=Path, default=Path("."), help="Directory to write the policy into")
+    init_cmd.add_argument("--format", dest="policy_format", choices=["toml", "json"], default="toml", help="Policy file format")
+    init_cmd.add_argument("--with-baseline", action="store_true", help="Also scan the directory and write .docfence-baseline.json")
+    init_cmd.add_argument("--force", action="store_true", help="Overwrite an existing policy file")
     mcp_cmd = sub.add_parser("mcp", help="Run DocFence as a stdio MCP server (JSON-RPC 2.0)")
     mcp_cmd.add_argument(
         "--allow-root",
@@ -368,6 +426,8 @@ def main(argv: list[str] | None = None) -> int:
                 )
             return 0 if verify_res.passed else 1
 
+    if args.command == "init":
+        return _run_init(args)
     if args.command == "mcp":
         return serve_stdio(allow_root=args.allow_root)
 

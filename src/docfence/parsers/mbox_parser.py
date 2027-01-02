@@ -34,10 +34,15 @@ class MboxParser(DocumentParser):
                 payload = message.as_bytes()
                 if len(payload) > MAX_MESSAGE_BYTES:
                     continue
-                with tempfile.NamedTemporaryFile(suffix=".eml") as handle:
-                    handle.write(payload)
-                    handle.flush()
-                    parsed = eml.parse(Path(handle.name))
+                tmp_path: Path | None = None
+                try:
+                    with tempfile.NamedTemporaryFile(delete=False, suffix=".eml") as handle:
+                        handle.write(payload)
+                        tmp_path = Path(handle.name)
+                    parsed = eml.parse(tmp_path)
+                finally:
+                    if tmp_path is not None:
+                        tmp_path.unlink(missing_ok=True)
                 raw_parts.append(parsed.raw_text)
                 if parsed.visible_text:
                     visible_parts.append(parsed.visible_text)

@@ -1,33 +1,41 @@
-"""Format parser plugin package."""
+"""Built-in deterministic document parsers."""
 
 from docfence.parsers.archive_parser import ArchiveParser
 from docfence.parsers.base import DocumentParser
 from docfence.parsers.config_parser import ConfigParser
+from docfence.parsers.csv_parser import CsvParser
 from docfence.parsers.docx_parser import DocxParser
 from docfence.parsers.eml_parser import EmlParser
 from docfence.parsers.html_parser import HtmlParser
 from docfence.parsers.ics_parser import IcsParser
 from docfence.parsers.image_svg_parser import ImageSvgParser
+from docfence.parsers.latex_parser import LatexParser
 from docfence.parsers.markdown_parser import MarkdownParser
 from docfence.parsers.mbox_parser import MboxParser
 from docfence.parsers.pdf_parser import PdfParser
 from docfence.parsers.pptx_parser import PptxParser
+from docfence.parsers.rtf_parser import RtfParser
 from docfence.parsers.text_parser import TextParser
 from docfence.parsers.xlsx_parser import XlsxParser
+from docfence.parsers.xml_feed_parser import XmlFeedParser
 
 __all__ = [
     "ArchiveParser",
     "ConfigParser",
+    "CsvParser",
     "DocumentParser",
     "DocxParser",
     "EmlParser",
     "HtmlParser",
     "IcsParser",
     "ImageSvgParser",
+    "LatexParser",
     "MarkdownParser",
     "MboxParser",
     "PdfParser",
     "PptxParser",
+    "RtfParser",
     "TextParser",
     "XlsxParser",
+    "XmlFeedParser",
 ]
