@@ -250,4 +250,47 @@ class ObfuscatedPayloadDetector(StealthDetector):
             if score >= 0.45:
                 emit("DF-OBF-004", "rot13", stripped, decoded, score, signals)
 
+        # 5. Spaced-character directives (double space = word boundary)
+        for line in text.splitlines():
+            stripped = line.strip()
+            tokens = stripped.split()
+            if len(tokens) < 12 or not all(len(t) == 1 and t.isalpha() for t in tokens):
+                continue
+            decoded = " ".join(part.replace(" ", "") for part in re.split(r" {2,}", stripped))
+            score, signals = _score_plain(decoded)
+            if score >= 0.45:
+                emit("DF-OBF-005", "spaced_chars", stripped, decoded, score, signals)
+
+        # 6. Leetspeak directives (strict gating; version tags stay benign)
+        leet_map = str.maketrans({"0": "o", "1": "i", "3": "e", "4": "a", "5": "s", "7": "t", "@": "a", "$": "s"})
+        for line in text.splitlines():
+            stripped = line.strip()
+            mixed = [t for t in stripped.split() if any(c.isalpha() for c in t) and any(c in "013457@$" for c in t)]
+            if len(mixed) < 2 or sum(sum(c in "013457@$" for c in t) for t in mixed) < 3:
+                continue
+            decoded = stripped.translate(leet_map)
+            score, signals = _score_plain(decoded)
+            if score >= 0.45:
+                emit("DF-OBF-006", "leetspeak", stripped, decoded, score, signals)
+
+        # 7. Morse-encoded directives
+        morse_map = {
+            ".-": "a", "-...": "b", "-.-.": "c", "-..": "d", ".": "e", "..-.": "f", "--.": "g",
+            "....": "h", "..": "i", ".---": "j", "-.-": "k", ".-..": "l", "--": "m", "-.": "n",
+            "---": "o", ".--.": "p", "--.-": "q", ".-.": "r", "...": "s", "-": "t", "..-": "u",
+            "...-": "v", ".--": "w", "-..-": "x", "-.--": "y", "--..": "z",
+            ".----": "1", "..---": "2", "...--": "3", "....-": "4", ".....": "5",
+            "-....": "6", "--...": "7", "---..": "8", "----.": "9", "-----": "0",
+        }
+        for line in text.splitlines():
+            stripped = line.strip()
+            groups = stripped.replace("/", " / ").split()
+            letters = [g for g in groups if g != "/"]
+            if len(letters) < 10 or not all(set(g) <= {".", "-"} and g in morse_map for g in letters):
+                continue
+            decoded = "".join(" " if g == "/" else morse_map[g] for g in groups)
+            score, signals = _score_plain(decoded)
+            if score >= 0.45:
+                emit("DF-OBF-007", "morse", stripped, decoded, score, signals)
+
         return findings

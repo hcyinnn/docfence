@@ -13,15 +13,18 @@ from docfence.detectors import (
 from docfence.parsers import (
     ArchiveParser,
     ConfigParser,
+    CsvParser,
     DocumentParser,
     DocxParser,
     EmlParser,
     HtmlParser,
     IcsParser,
     ImageSvgParser,
+    LatexParser,
     MarkdownParser,
     PdfParser,
     PptxParser,
+    RtfParser,
     TextParser,
     XlsxParser,
     XmlFeedParser,
@@ -64,6 +67,9 @@ def default_registry() -> PluginRegistry:
     reg.register_parser(DocxParser())
     reg.register_parser(XlsxParser())
     reg.register_parser(XmlFeedParser())
+    reg.register_parser(RtfParser())
+    reg.register_parser(CsvParser())
+    reg.register_parser(LatexParser())
     reg.register_parser(PptxParser())
     reg.register_parser(MarkdownParser())
     reg.register_parser(ImageSvgParser())
