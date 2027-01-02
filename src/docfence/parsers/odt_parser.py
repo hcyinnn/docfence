@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import re
-import zipfile
 import xml.etree.ElementTree as ET
+import zipfile
 from pathlib import Path, PurePosixPath
 
 from docfence.detectors.payload_heuristics import assess_directive_likelihood
@@ -58,7 +58,7 @@ class OdtParser(DocumentParser):
         hidden_styles: set[str] = set()
         roots: dict[str, ET.Element] = {}
         for name, text in texts.items():
-            if "<!DOCTYPE" in text or "<!ENTITY" in text:
+            if re.search(r"<!(?:DOCTYPE|ENTITY)\b", text, re.IGNORECASE):
                 continue
             try:
                 roots[name] = ET.fromstring(text)
