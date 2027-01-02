@@ -10,6 +10,7 @@ Pure Cyrillic/Russian, pure Greek, pure CJK, and pure English text produce zero 
 from __future__ import annotations
 
 import re
+import unicodedata
 from urllib.parse import urlparse
 
 from docfence.detectors.base import StealthDetector
@@ -75,7 +76,7 @@ _CONFUSABLE_MAP: dict[str, str] = {
     "\u03a7": "X",  # Χ
 }
 
-_TOKEN_RE = re.compile(r"[^\s.,;:!?()\[\]{}"'`<>/\\|+=&*#%@~]+")
+_TOKEN_RE = re.compile(r"[^\s.,;:!?()\[\]{}\"'`<>/\\|+=&*#%@~]+")
 _FULLWIDTH_MIN = 0xFF01
 _FULLWIDTH_MAX = 0xFF5E
 
@@ -139,10 +140,11 @@ class UnicodeConfusableDetector(StealthDetector):
                 seen_words.add(word)
                 mixed_words.append(word)
 
-        if not mixed_words and fullwidth_count < 6:
+        nfkc_text = unicodedata.normalize("NFKC", text)
+        if not mixed_words and fullwidth_count < 6 and nfkc_text == text:
             return []
 
-        skeleton = "".join(_normalize_char(ch) for ch in text)
+        skeleton = unicodedata.normalize("NFKC", "".join(_normalize_char(ch) for ch in nfkc_text))
         raw_score, _ = _score_plain(text)
         skel_score, skel_signals = _score_plain(skeleton)
 
@@ -155,7 +157,7 @@ class UnicodeConfusableDetector(StealthDetector):
                     rule_id="DF-UNI-005",
                     reason=HiddenReason.UNICODE_HOMOGLYPH_CONFUSABLE,
                     severity=sev,
-                    title="Homoglyph / fullwidth confusable prompt-injection directive",
+                    title="Homoglyph / fullwidth / NFKC confusable prompt-injection directive",
                     excerpt=text.strip()[:300],
                     location="text:homoglyph",
                     evidence={
