@@ -62,6 +62,7 @@ class HiddenReason(str, Enum):
     ICS_HIDDEN_PROPERTY = "ics_hidden_property"
     CONFIG_HIDDEN_COMMENT = "config_hidden_comment"
     CSV_HIDDEN_FORMULA = "csv_hidden_formula"
+    LATEX_HIDDEN_MACRO = "latex_hidden_macro"
     UNICODE_VARIATION_CLUSTER = "unicode_variation_cluster"
     UNICODE_BIDI_OVERRIDE = "unicode_bidi_override"
     UNICODE_TAG_SMUGGLING = "unicode_tag_smuggling"
