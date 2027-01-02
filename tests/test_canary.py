@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import zipfile
 from email.message import EmailMessage
 from pathlib import Path
 
@@ -74,6 +75,63 @@ def _create_clean_fixture(fmt: str, directory: Path) -> Path:
         msg.set_content("Normal visible email body.")
         msg.add_alternative("<html><body><p>Normal visible email body.</p></body></html>", subtype="html")
         p.write_bytes(msg.as_bytes())
+        return p
+
+    if fmt == "xlsx":
+        p = directory / "clean.xlsx"
+        ct = '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"></Types>'
+        with zipfile.ZipFile(p, "w") as zf:
+            zf.writestr("[Content_Types].xml", ct)
+            zf.writestr(
+                "xl/workbook.xml",
+                '<?xml version="1.0"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
+                'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+                '<sheets><sheet name="Sheet1" sheetId="1" r:id="rId1"/></sheets></workbook>',
+            )
+            zf.writestr(
+                "xl/_rels/workbook.xml.rels",
+                '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" '
+                'Target="worksheets/sheet1.xml"/></Relationships>',
+            )
+            zf.writestr(
+                "xl/worksheets/sheet1.xml",
+                '<?xml version="1.0"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+                '<sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>Quarterly report</t></is></c></row></sheetData></worksheet>',
+            )
+        return p
+
+    if fmt == "pptx":
+        p = directory / "clean.pptx"
+        ct = '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"></Types>'
+        with zipfile.ZipFile(p, "w") as zf:
+            zf.writestr("[Content_Types].xml", ct)
+            zf.writestr(
+                "ppt/presentation.xml",
+                '<?xml version="1.0"?><p:presentation xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">'
+                '<p:sldSz cx="9144000" cy="6858000"/></p:presentation>',
+            )
+            zf.writestr(
+                "ppt/slides/slide1.xml",
+                '<?xml version="1.0"?><p:sld xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" '
+                'xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:cSld><p:spTree>'
+                '<p:sp><p:txBody><a:p><a:r><a:t>Quarterly report</a:t></a:r></a:p></p:txBody></p:sp>'
+                '</p:spTree></p:cSld></p:sld>',
+            )
+        return p
+
+    if fmt == "ics":
+        p = directory / "clean.ics"
+        p.write_text(
+            "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:1\r\nSUMMARY:Team meeting\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n",
+            encoding="utf-8",
+        )
+        return p
+
+    if fmt == "zip":
+        p = directory / "clean.zip"
+        with zipfile.ZipFile(p, "w") as zf:
+            zf.writestr("readme.txt", "Benign visible document.")
         return p
 
     raise AssertionError(f"Unexpected format: {fmt}")
