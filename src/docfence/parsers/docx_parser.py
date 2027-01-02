@@ -36,6 +36,24 @@ def _run_is_white(run) -> bool:
     return False
 
 
+def _has_dark_shading(props_el) -> bool:
+    """Return True when w:shd sets a dark solid fill (making white text legible)."""
+    if props_el is None:
+        return False
+    shd = props_el.find(qn("w:shd"))
+    if shd is None:
+        return False
+    fill = (shd.get(qn("w:fill")) or "").strip().lstrip("#").upper()
+    if len(fill) != 6 or fill in ("AUTO", "FFFFFF"):
+        return False
+    try:
+        r, g, b = int(fill[0:2], 16), int(fill[2:4], 16), int(fill[4:6], 16)
+    except ValueError:
+        return False
+    luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b
+    return luminance < 128.0
+
+
 def _run_font_pt(run) -> float | None:
     if run.font.size is not None:
         return float(run.font.size.pt)
@@ -54,7 +72,8 @@ class DocxParser(DocumentParser):
         raw_parts: list[str] = []
         visible_parts: list[str] = []
 
-        def inspect_paragraph(para, loc_prefix: str) -> None:
+        def inspect_paragraph(para, loc_prefix: str, *, cell_dark: bool = False) -> None:
+            para_dark = cell_dark or _has_dark_shading(para._p.find(qn("w:pPr")))
             vis_runs: list[str] = []
             for run_idx, run in enumerate(para.runs):
                 txt = run.text
@@ -66,7 +85,8 @@ class DocxParser(DocumentParser):
                     continue
 
                 vanished = _is_run_vanished(run)
-                white = _run_is_white(run)
+                run_dark = para_dark or _has_dark_shading(run._r.find(qn("w:rPr")))
+                white = _run_is_white(run) and not run_dark
                 pt = _run_font_pt(run)
                 tiny = pt is not None and pt < 2.0
 
@@ -111,8 +131,9 @@ class DocxParser(DocumentParser):
         for t_idx, table in enumerate(doc.tables):
             for r_idx, row in enumerate(table.rows):
                 for c_idx, cell in enumerate(row.cells):
+                    cell_dark = _has_dark_shading(cell._tc.find(qn("w:tcPr")))
                     for p_idx, para in enumerate(cell.paragraphs):
-                        inspect_paragraph(para, f"table:{t_idx + 1}:r{r_idx + 1}c{c_idx + 1}:p{p_idx + 1}")
+                        inspect_paragraph(para, f"table:{t_idx + 1}:r{r_idx + 1}c{c_idx + 1}:p{p_idx + 1}", cell_dark=cell_dark)
 
         # Core properties metadata
         props = doc.core_properties
